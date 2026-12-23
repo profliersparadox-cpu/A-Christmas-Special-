@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { preloadImage } from '../utils/imagePreload';
 import {
   MODAL_BACKDROP_TRANSITION,
   STORYBOOK_EASE,
@@ -57,6 +58,7 @@ export function GiftUnwrapStage({
   useEffect(() => {
     if (!gift) return;
     setPhase(prefersReduced ? 'revealed' : 'wrapped');
+    void preloadImage(gift.previewImage, 'high');
   }, [gift, prefersReduced]);
 
   useEffect(() => {
@@ -236,8 +238,8 @@ export function GiftUnwrapStage({
                   key="package-stage"
                   initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.85, y: 18 }}
-                  transition={{ duration: 0.25 }}
+                  exit={{ opacity: 0, scale: 0.88, y: 12 }}
+                  transition={{ duration: 0.16, ease: STORYBOOK_EASE }}
                   className="flex flex-col items-center gap-4 w-full"
                 >
                   {/* Interactive Gift Button */}
@@ -330,6 +332,7 @@ export function GiftUnwrapStage({
                       <img
                         src={gift.previewImage}
                         alt={gift.previewAlt}
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-contain bg-[#F8F3E8]"
                       />

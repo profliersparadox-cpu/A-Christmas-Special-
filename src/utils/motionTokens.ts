@@ -30,12 +30,12 @@ export const STORYBOOK_SPRING_GENTLE: Transition = {
 };
 
 export const SCENE_TRANSITION: Transition = {
-  duration: 0.42,
+  duration: 0.22,
   ease: STORYBOOK_EASE,
 };
 
 export const MODAL_BACKDROP_TRANSITION: Transition = {
-  duration: 0.28,
+  duration: 0.2,
   ease: STORYBOOK_EASE,
 };
 

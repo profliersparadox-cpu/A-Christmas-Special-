@@ -151,10 +151,6 @@ export function OpeningScene({
       ? 'Hand-sketched Figo the reddish-brown cocker spaniel sitting in the snow with huge glossy pleading puppy-dog eyes'
       : 'Hand-sketched Figo the reddish-brown cocker spaniel in a cheerful play-bow pose wearing a tiny red Santa hat';
 
-  const imgFitClass = saidYes
-    ? 'w-full h-full object-cover object-right'
-    : 'w-full h-full object-contain object-center';
-
   return (
     <main className="min-h-[100dvh] flex flex-col items-center justify-center px-4 py-6 sm:px-8 relative overflow-hidden">
       {/* Subtle twinkling top light garland across the viewport */}
@@ -229,19 +225,53 @@ export function OpeningScene({
               aria-label="Pet Figo the brown cocker spaniel"
               className="w-full h-full relative cursor-pointer focus-visible:outline-2 focus-visible:outline-[#D93829]"
             >
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={activeImage}
-                  src={activeImage}
-                  alt={activeAlt}
-                  referrerPolicy="no-referrer"
-                  initial={{ opacity: 0, scale: 1.04 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.98 }}
-                  transition={{ duration: 0.36, ease: STORYBOOK_EASE }}
-                  className={imgFitClass}
-                />
-              </AnimatePresence>
+              {(
+                [
+                  {
+                    src: COMIC_ASSETS.doghouse,
+                    alt: 'Hand-sketched Figo the reddish-brown cocker spaniel in a cheerful play-bow pose wearing a tiny red Santa hat',
+                    fit: 'w-full h-full object-contain object-center',
+                    priority: 'high' as const,
+                    decoding: 'sync' as const,
+                  },
+                  {
+                    src: COMIC_ASSETS.figoSad,
+                    alt: 'Hand-sketched Figo the reddish-brown cocker spaniel sitting in the snow with huge glossy pleading puppy-dog eyes',
+                    fit: 'w-full h-full object-contain object-center',
+                    priority: 'high' as const,
+                    decoding: 'async' as const,
+                  },
+                  {
+                    src: COMIC_ASSETS.openingGift,
+                    alt: 'Hand-sketched Figo the reddish-brown cocker spaniel happily leaping beside a twinkling Christmas tree and wrapped gifts',
+                    fit: 'w-full h-full object-cover object-right',
+                    priority: 'auto' as const,
+                    decoding: 'async' as const,
+                  },
+                ] as const
+              ).map((layer) => {
+                const isActive = activeImage === layer.src;
+                return (
+                  <motion.img
+                    key={layer.src}
+                    src={layer.src}
+                    alt={isActive ? activeAlt : layer.alt}
+                    aria-hidden={!isActive}
+                    fetchPriority={layer.priority}
+                    decoding={layer.decoding}
+                    referrerPolicy="no-referrer"
+                    initial={false}
+                    animate={{
+                      opacity: isActive ? 1 : 0,
+                      scale: isActive ? 1 : 1.025,
+                    }}
+                    transition={{ duration: 0.16, ease: STORYBOOK_EASE }}
+                    className={`absolute inset-0 will-change-[opacity,transform] ${layer.fit} ${
+                      isActive ? 'z-10' : 'z-0 pointer-events-none'
+                    }`}
+                  />
+                );
+              })}
             </button>
 
             {/* Swaying holly sprigs */}

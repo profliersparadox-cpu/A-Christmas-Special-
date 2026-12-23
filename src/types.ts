@@ -1,4 +1,17 @@
 import type { Timestamp } from 'firebase/firestore';
+import figoEveLanternImg from './assets/images/opt/figo_sketch_eve_lantern_1798034441349.webp';
+import figoGiftJoyImg from './assets/images/opt/figo_sketch_gift_joy_1798034440072.webp';
+import figoPlaybowImg from './assets/images/opt/figo_sketch_playbow_1798034439186.webp';
+import figoPuppyeyesImg from './assets/images/opt/figo_sketch_puppyeyes_1798034439239.webp';
+import figoSnowglobeImg from './assets/images/opt/figo_sketch_snowglobe_1798034842106.webp';
+import figoStarryImg from './assets/images/opt/figo_sketch_starry_1798034845136.webp';
+import figoTicketsImg from './assets/images/opt/figo_sketch_tickets_1798034841657.webp';
+import figoTreatsImg from './assets/images/opt/figo_sketch_treats_1798034842306.webp';
+import peanutsMusicImg from './assets/images/opt/peanuts_music_record_1796835081263.webp';
+import peanutsStairwellImg from './assets/images/opt/peanuts_fire_stairwell_1797755721618.webp';
+import stampFlyingAceImg from './assets/images/opt/stamp_flying_ace_1796745842083.webp';
+import stampSuppertimeImg from './assets/images/opt/stamp_party_suppertime_1796745842676.webp';
+import stampTypewriterImg from './assets/images/opt/stamp_typewriter_beagle_1796745841421.webp';
 
 export type EditionTheme =
   | 'doghouse-red'
@@ -158,29 +171,29 @@ export interface WorldSettings {
 }
 
 export const COMIC_ASSETS = {
-  doghouse: '/src/assets/images/figo_sketch_playbow_1798034439186.jpg',
-  figoSad: '/src/assets/images/figo_sketch_puppyeyes_1798034439239.jpg',
-  figoSnowglobe: '/src/assets/images/figo_sketch_snowglobe_1798034842106.jpg',
-  figoTickets: '/src/assets/images/figo_sketch_tickets_1798034841657.jpg',
-  figoTreats: '/src/assets/images/figo_sketch_treats_1798034842306.jpg',
-  figoStarry: '/src/assets/images/figo_sketch_starry_1798034845136.jpg',
-  typewriter: '/src/assets/images/stamp_typewriter_beagle_1796745841421.jpg',
-  'flying-ace': '/src/assets/images/stamp_flying_ace_1796745842083.jpg',
-  suppertime: '/src/assets/images/stamp_party_suppertime_1796745842676.jpg',
-  openingSleepy: '/src/assets/images/figo_sketch_puppyeyes_1798034439239.jpg',
-  midnightChristmas: '/src/assets/images/figo_sketch_eve_lantern_1798034441349.jpg',
-  openingGift: '/src/assets/images/figo_sketch_gift_joy_1798034440072.jpg',
-  holdingCamera: '/src/assets/images/figo_sketch_playbow_1798034439186.jpg',
-  holdingFlowers: '/src/assets/images/figo_sketch_playbow_1798034439186.jpg',
-  holdingMusic: '/src/assets/images/figo_sketch_snowglobe_1798034842106.jpg',
-  peanutsMailbox: '/src/assets/images/figo_sketch_tickets_1798034841657.jpg',
-  peanutsPicnic: '/src/assets/images/figo_sketch_treats_1798034842306.jpg',
-  peanutsMusic: '/src/assets/images/peanuts_music_record_1796835081263.jpg',
-  peanutsSunset: '/src/assets/images/figo_sketch_eve_lantern_1798034441349.jpg',
-  peanutsDoghouseCozy: '/src/assets/images/figo_sketch_snowglobe_1798034842106.jpg',
-  peanutsPartyRoom: '/src/assets/images/figo_sketch_gift_joy_1798034440072.jpg',
-  peanutsStairwell: '/src/assets/images/peanuts_fire_stairwell_1797755721618.jpg',
-  birthdayCandlesOut: '/src/assets/images/figo_sketch_starry_1798034845136.jpg',
+  doghouse: figoPlaybowImg,
+  figoSad: figoPuppyeyesImg,
+  figoSnowglobe: figoSnowglobeImg,
+  figoTickets: figoTicketsImg,
+  figoTreats: figoTreatsImg,
+  figoStarry: figoStarryImg,
+  typewriter: stampTypewriterImg,
+  'flying-ace': stampFlyingAceImg,
+  suppertime: stampSuppertimeImg,
+  openingSleepy: figoPuppyeyesImg,
+  midnightChristmas: figoEveLanternImg,
+  openingGift: figoGiftJoyImg,
+  holdingCamera: figoPlaybowImg,
+  holdingFlowers: figoPlaybowImg,
+  holdingMusic: figoSnowglobeImg,
+  peanutsMailbox: figoTicketsImg,
+  peanutsPicnic: figoTreatsImg,
+  peanutsMusic: peanutsMusicImg,
+  peanutsSunset: figoEveLanternImg,
+  peanutsDoghouseCozy: figoSnowglobeImg,
+  peanutsPartyRoom: figoGiftJoyImg,
+  peanutsStairwell: peanutsStairwellImg,
+  birthdayCandlesOut: figoStarryImg,
 } as const;
 
 export const EDITION_THEME_META: Record<

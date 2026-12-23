@@ -94,6 +94,7 @@ import {
   type FullBackupPayload,
   saveSnapshot,
 } from './utils/backupStore';
+import { preloadGiftAssets, preloadOpeningAssets } from './utils/imagePreload';
 import { SCENE_TRANSITION } from './utils/motionTokens';
 import { playSecretChime } from './utils/soundFx';
 
@@ -251,6 +252,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    preloadOpeningAssets();
+    const cancelGiftPreload = preloadGiftAssets();
     void loadLocalKeepsake().then((state) => {
       setLocalBook(state.book);
       setLocalNotes(state.notes);
@@ -261,6 +264,7 @@ export default function App() {
     };
     window.addEventListener('hashchange', onHashChange);
     return () => {
+      cancelGiftPreload();
       window.removeEventListener('hashchange', onHashChange);
     };
   }, []);

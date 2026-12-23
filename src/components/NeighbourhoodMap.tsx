@@ -3,6 +3,7 @@ import { Gift, RotateCcw, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { COMIC_ASSETS, type SceneId } from '../types';
 import { SECRET_TIDBITS } from '../utils/discoveryStore';
+import { preloadImage } from '../utils/imagePreload';
 import {
   HEADER_ENTER,
   STORYBOOK_SPRING,
@@ -254,6 +255,8 @@ export function NeighbourhoodMap({
                 <motion.button
                   type="button"
                   onClick={() => handleSelectGift(gift)}
+                  onPointerEnter={() => void preloadImage(gift.previewImage, 'high')}
+                  onFocus={() => void preloadImage(gift.previewImage, 'high')}
                   animate={{ y: [0, -5, 0], rotate: gift.tilt }}
                   whileHover={{
                     y: -10,
