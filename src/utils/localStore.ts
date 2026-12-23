@@ -1,0 +1,123 @@
+import type { BirthdayBook, BirthdayNote, NoteAttachment } from '../types';
+
+const DB_NAME = 'snoopy_birthday_keepsake_v1';
+const DB_VERSION = 1;
+const STORE_KEY = 'local_keepsake_state';
+
+export interface LocalKeepsakeState {
+  book: BirthdayBook;
+  notes: BirthdayNote[];
+  attachmentsByNote: Record<string, NoteAttachment[]>;
+}
+
+export const DEFAULT_BOOK: BirthdayBook = {
+  id: 'local_christmas_gift',
+  ownerId: 'local',
+  honoreeName: 'You',
+  headline: 'Merry Christmas!',
+  subheadline:
+    'A personal Christmas keepsake starring Figo the brown cocker spaniel, filled with notes, drawings, photos, and snowy memories.',
+  birthdayDate: 'December 25, 2026',
+  editionTheme: 'doghouse-red',
+  isPublicGift: false,
+  allowGuestWishes: false,
+};
+
+export const DEFAULT_NOTES: BirthdayNote[] = [
+  {
+    id: 'note_1796837149881_p2utpmk4',
+    bookId: 'local_christmas_gift',
+    authorId: 'local',
+    authorName: 'Your Secret Santa',
+    title: 'P.S I love you',
+    body: "On this winter night, 09/12/26 I present to you the Christmas Beagle Post. EHEHEEHEHEHEHE, hi do you like it, do you love it. I'm awesome aren't I? I know you don't have to tell me I just expect EXTRA EXTRA (and I mean EXTRA) love and kisses and babying because at the end of the day I'm just a girl, a very awesome girl who loves her bf very much, so never forget it. I love you more than anything, you're my favourtiest person and I can't say more because what will I write in the big Christmas note then? Anyway I hope you enjoy the snowy journey. \nAlso this isn't the end of this project I plan on adding more, so don't worry, there will still be something to show on Christmas morning.",
+    category: 'toast',
+    stamp: 'typewriter',
+    isPinned: false,
+    attachmentCount: 0,
+    createdAtIso: '2026-12-09T17:25:49.881Z',
+  },
+];
+
+function openLocalDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('state')) {
+        db.createObjectStore('state');
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function idbGet<T>(key: string): Promise<T | null> {
+  let db: IDBDatabase | null = null;
+  try {
+    db = await openLocalDb();
+    return await new Promise<T | null>((resolve) => {
+      const tx = db!.transaction('state', 'readonly');
+      const store = tx.objectStore('state');
+      const req = store.get(key);
+      req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
+      req.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  } finally {
+    db?.close();
+  }
+}
+
+export async function idbSet<T>(key: string, value: T): Promise<boolean> {
+  let db: IDBDatabase | null = null;
+  try {
+    db = await openLocalDb();
+    return await new Promise<boolean>((resolve) => {
+      const tx = db!.transaction('state', 'readwrite');
+      const store = tx.objectStore('state');
+      const req = store.put(value, key);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    });
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
+}
+
+export async function loadLocalKeepsake(): Promise<LocalKeepsakeState> {
+  const val = await idbGet<LocalKeepsakeState>(STORE_KEY);
+  if (val && val.book) {
+    return {
+      book: val.book,
+      notes: Array.isArray(val.notes) ? val.notes : DEFAULT_NOTES,
+      attachmentsByNote: val.attachmentsByNote || {},
+    };
+  }
+  return {
+    book: DEFAULT_BOOK,
+    notes: DEFAULT_NOTES,
+    attachmentsByNote: {},
+  };
+}
+
+export async function saveLocalKeepsake(state: LocalKeepsakeState): Promise<void> {
+  await idbSet(STORE_KEY, state);
+}
+
+export async function loadLocalWorldBackup<T>(bookId: string): Promise<T | null> {
+  return idbGet<T>(`world_data_${bookId}`);
+}
+
+export async function saveLocalWorldBackup<T>(bookId: string, data: T): Promise<void> {
+  await idbSet(`world_data_${bookId}`, data);
+}

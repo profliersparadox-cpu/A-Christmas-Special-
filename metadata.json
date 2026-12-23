@@ -1,0 +1,8 @@
+{
+  "name": "Remix The Beagle Post — Christmas Version ",
+  "description": "An animated Christmas wish keepsake starring Figo the brown cocker spaniel, with a growing Yes button, smooth unwrappable Christmas gifts, letters, cocoa memories, and festive surprises.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
