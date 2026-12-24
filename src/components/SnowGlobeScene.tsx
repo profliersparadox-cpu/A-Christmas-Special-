@@ -47,6 +47,8 @@ export function SnowGlobeScene({
   const [nightMode, setNightMode] = useState(false);
   const [plaqueIndex, setPlaqueIndex] = useState(0);
   const [secretUnlocked, setSecretUnlocked] = useState(false);
+  const shakeCountRef = useRef(0);
+  const secretUnlockedRef = useRef(false);
   const globeControls = useAnimationControls();
 
   const cleanName = honoreeName.trim();
@@ -141,19 +143,19 @@ export function SnowGlobeScene({
       transition: { duration: 0.68, ease: [0.22, 1, 0.36, 1] },
     });
     setPlaqueIndex((i) => (i + 1) % ENGRAVED_MESSAGES.length);
-    setShakeCount((prev) => {
-      const next = prev + 1;
-      if (next === 3 && !secretUnlocked) {
-        setSecretUnlocked(true);
-        playSecretChime();
-        playPartyPop();
-        onCelebrate();
-      } else {
-        playChirp();
-      }
-      return next;
-    });
-  }, [globeControls, onCelebrate, secretUnlocked]);
+    shakeCountRef.current += 1;
+    const next = shakeCountRef.current;
+    setShakeCount(next);
+    if (next === 3 && !secretUnlockedRef.current) {
+      secretUnlockedRef.current = true;
+      setSecretUnlocked(true);
+      playSecretChime();
+      playPartyPop();
+      onCelebrate();
+    } else {
+      playChirp();
+    }
+  }, [globeControls, onCelebrate]);
 
   return (
     <main

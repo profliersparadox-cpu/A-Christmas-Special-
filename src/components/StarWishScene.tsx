@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, RotateCcw, Send, Sparkles } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { COMIC_ASSETS } from '../types';
 import {
   HEADER_ENTER,
@@ -26,7 +26,7 @@ interface StarPoint {
   y: number;
 }
 
-// 7 stars forming a glowing heart-star constellation above Figo
+// 8 stars forming a glowing heart constellation above Figo
 const CONSTELLATION_STARS: StarPoint[] = [
   { x: 50, y: 31 },
   { x: 35, y: 15 },
@@ -37,6 +37,14 @@ const CONSTELLATION_STARS: StarPoint[] = [
   { x: 80, y: 27 },
   { x: 65, y: 15 },
 ];
+
+const AMBIENT_TWINKLES = Array.from({ length: 18 }, (_, i) => ({
+  id: i,
+  x: 6 + ((i * 37) % 88),
+  y: 6 + ((i * 23) % 52),
+  size: i % 3 === 0 ? 3 : 2,
+  delay: (i * 0.4) % 3,
+}));
 
 interface SavedSkyWish {
   id: string;
@@ -76,6 +84,9 @@ export function StarWishScene({
     loadSkyWishes()
   );
   const [justReleased, setJustReleased] = useState(false);
+  const [shootingStarKey, setShootingStarKey] = useState(0);
+  const draggingRef = useRef(false);
+  const skyRef = useRef<HTMLDivElement | null>(null);
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
@@ -87,22 +98,42 @@ export function StarWishScene({
     };
   }, []);
 
+  // Occasional shooting star across the sky
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setShootingStarKey((k) => k + 1);
+    }, 6500);
+    return () => window.clearInterval(interval);
+  }, []);
+
   const completed = litCount >= CONSTELLATION_STARS.length;
   const cleanName = honoreeName.trim();
   const hasName = cleanName.length > 0 && cleanName.toLowerCase() !== 'you';
 
-  const handleStarTap = (index: number) => {
-    if (completed) return;
-    // Allow tapping the next expected star or any unlit star sequentially
-    if (index === litCount) {
-      const next = litCount + 1;
-      setLitCount(next);
-      playStarPluck(index);
-      if (next === CONSTELLATION_STARS.length) {
-        playSecretChime();
-        playPartyPop();
-        onCelebrate();
-      }
+  const lightStar = (index: number) => {
+    if (completed || index !== litCount) return;
+    const next = litCount + 1;
+    setLitCount(next);
+    playStarPluck(index);
+    if (next === CONSTELLATION_STARS.length) {
+      playSecretChime();
+      playPartyPop();
+      setShootingStarKey((k) => k + 1);
+      onCelebrate();
+    }
+  };
+
+  // Allow smoothly dragging across the sky to connect stars in one stroke
+  const handleSkyPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current || completed || !skyRef.current) return;
+    const rect = skyRef.current.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * 100;
+    const py = ((e.clientY - rect.top) / rect.height) * 100;
+    const target = CONSTELLATION_STARS[litCount];
+    if (!target) return;
+    const dist = Math.hypot(px - target.x, py - target.y);
+    if (dist < 8.5) {
+      lightStar(litCount);
     }
   };
 
@@ -121,6 +152,7 @@ export function StarWishScene({
     saveSkyWishes(next);
     setWishDraft('');
     setJustReleased(true);
+    setShootingStarKey((k) => k + 1);
     playSecretChime();
     onCelebrate();
     const tid = window.setTimeout(() => {
@@ -129,6 +161,11 @@ export function StarWishScene({
     }, 2600);
     timersRef.current.push(tid);
   };
+
+  const heartPathD =
+    CONSTELLATION_STARS.map(
+      (pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`
+    ).join(' ') + ' Z';
 
   return (
     <main className="min-h-screen px-4 py-6 sm:px-8 sm:py-8 relative overflow-hidden bg-gradient-to-b from-[#1E3148] via-[#2F4663] to-[#FAF7F0]">
@@ -151,7 +188,7 @@ export function StarWishScene({
           <div className="flex items-center gap-4">
             <span className="font-mono text-xs text-[#F4C430] tabular-nums">
               {completed
-                ? 'Constellation Complete ✦'
+                ? 'Heart Complete ✦'
                 : `Star ${litCount} of ${CONSTELLATION_STARS.length}`}
             </span>
             {litCount > 0 && (
@@ -178,12 +215,12 @@ export function StarWishScene({
             Gift 04 · Star-Wish Sky
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#FAF7F0]">
-            Connect the Christmas Stars
+            Connect the Stars
           </h1>
           <p className="font-hand text-xl text-[#DCE5F0]">
             {completed
-              ? 'A glowing heart appeared above Figo—now send a wish up to the stars!'
-              : `Tap star #${litCount + 1} next to trace Figo’s secret sky drawing`}
+              ? 'You traced the heart. Now throw a wish into the sky below.'
+              : `Tap or drag through star #${litCount + 1} next`}
           </p>
         </motion.div>
 
@@ -194,31 +231,104 @@ export function StarWishScene({
           transition={STORYBOOK_SPRING}
           className="comic-panel bg-[#F8F3E8] p-3 sm:p-4"
         >
-          <div className="relative w-full aspect-[16/9] border-2 border-[#1A1917] overflow-hidden bg-[#1E3148]">
+          <div
+            ref={skyRef}
+            onPointerDown={() => {
+              draggingRef.current = true;
+            }}
+            onPointerUp={() => {
+              draggingRef.current = false;
+            }}
+            onPointerCancel={() => {
+              draggingRef.current = false;
+            }}
+            onPointerMove={handleSkyPointerMove}
+            className="relative w-full aspect-[16/9] border-2 border-[#1A1917] overflow-hidden bg-[#1E3148] select-none touch-none"
+          >
             <img
               src={COMIC_ASSETS.figoStarry}
               alt="Hand-sketched Figo wearing a red knit scarf gazing up at a starry twilight watercolor Christmas sky"
               referrerPolicy="no-referrer"
-              className={`w-full h-full object-cover transition-all duration-700 ${
+              className={`w-full h-full object-cover transition-all duration-700 pointer-events-none ${
                 completed ? 'brightness-105' : 'brightness-90'
               }`}
             />
 
-            {/* Soft dark scrim so golden lines & stars pop cleanly */}
+            {/* Soft dark scrim */}
             <div
               aria-hidden="true"
               className={`absolute inset-0 transition-opacity duration-700 pointer-events-none ${
-                completed ? 'bg-[#122033]/18 opacity-100' : 'bg-[#122033]/35 opacity-100'
+                completed ? 'bg-[#122033]/15 opacity-100' : 'bg-[#122033]/35 opacity-100'
               }`}
             />
 
-            {/* Connected Golden Ink Lines */}
+            {/* Ambient twinkling stars */}
+            {AMBIENT_TWINKLES.map((s) => (
+              <motion.span
+                key={s.id}
+                aria-hidden="true"
+                animate={{ opacity: [0.25, 0.95, 0.25], scale: [0.8, 1.2, 0.8] }}
+                transition={{
+                  duration: 2.8,
+                  delay: s.delay,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+                style={{
+                  left: `${s.x}%`,
+                  top: `${s.y}%`,
+                  width: s.size,
+                  height: s.size,
+                }}
+                className="absolute rounded-full bg-[#FFF7D6] pointer-events-none"
+              />
+            ))}
+
+            {/* Shooting star streak */}
+            {shootingStarKey > 0 && (
+              <motion.div
+                key={shootingStarKey}
+                aria-hidden="true"
+                initial={{ x: '-10%', y: '12%', opacity: 0 }}
+                animate={{ x: '115%', y: '34%', opacity: [0, 1, 1, 0] }}
+                transition={{ duration: 1.05, ease: 'easeOut' }}
+                className="absolute top-0 left-0 w-24 h-0.5 bg-gradient-to-r from-transparent via-[#FFF6C8] to-white rotate-[14deg] rounded-full pointer-events-none z-10"
+              />
+            )}
+
+            {/* Connected Golden Ink Lines & Completed Heart Glow */}
             <svg
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
               aria-hidden="true"
               className="absolute inset-0 w-full h-full pointer-events-none z-10"
             >
+              {completed && (
+                <motion.path
+                  d={heartPathD}
+                  fill="rgba(248, 210, 88, 0.14)"
+                  stroke="#F8D258"
+                  strokeWidth="0.9"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0.45, 0.9, 0.45] }}
+                  transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                />
+              )}
+
+              {/* Subtle dashed guide line to the next star */}
+              {!completed && litCount > 0 && litCount < CONSTELLATION_STARS.length && (
+                <line
+                  x1={CONSTELLATION_STARS[litCount - 1].x}
+                  y1={CONSTELLATION_STARS[litCount - 1].y}
+                  x2={CONSTELLATION_STARS[litCount].x}
+                  y2={CONSTELLATION_STARS[litCount].y}
+                  stroke="#FFF8DF"
+                  strokeWidth="0.38"
+                  strokeDasharray="1.4 1.4"
+                  opacity="0.6"
+                />
+              )}
+
               {CONSTELLATION_STARS.slice(0, Math.max(0, litCount)).map((pt, i) => {
                 if (i === 0) return null;
                 const prev = CONSTELLATION_STARS[i - 1];
@@ -230,15 +340,15 @@ export function StarWishScene({
                     x2={pt.x}
                     y2={pt.y}
                     stroke="#F8D258"
-                    strokeWidth="0.7"
+                    strokeWidth="0.72"
                     strokeLinecap="round"
                     initial={{ pathLength: 0, opacity: 0 }}
                     animate={{ pathLength: 1, opacity: 0.95 }}
-                    transition={{ duration: 0.45 }}
+                    transition={{ duration: 0.35 }}
                   />
                 );
               })}
-              {/* Close the heart shape when all stars are lit! */}
+
               {completed && (
                 <motion.line
                   x1={CONSTELLATION_STARS[CONSTELLATION_STARS.length - 1].x}
@@ -246,11 +356,11 @@ export function StarWishScene({
                   x2={CONSTELLATION_STARS[0].x}
                   y2={CONSTELLATION_STARS[0].y}
                   stroke="#F8D258"
-                  strokeWidth="0.75"
+                  strokeWidth="0.78"
                   strokeLinecap="round"
                   initial={{ pathLength: 0, opacity: 0 }}
                   animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: 0.5 }}
+                  transition={{ duration: 0.42 }}
                 />
               )}
             </svg>
@@ -267,7 +377,7 @@ export function StarWishScene({
               </div>
             ))}
 
-            {/* Numbered Clickable Stars */}
+            {/* Numbered Clickable / Draggable Stars */}
             {CONSTELLATION_STARS.map((star, idx) => {
               const isLit = idx < litCount;
               const isNext = idx === litCount && !completed;
@@ -275,7 +385,7 @@ export function StarWishScene({
                 <motion.button
                   key={idx}
                   type="button"
-                  onClick={() => handleStarTap(idx)}
+                  onClick={() => lightStar(idx)}
                   aria-label={`Connect star ${idx + 1}`}
                   style={{ left: `${star.x}%`, top: `${star.y}%` }}
                   animate={
@@ -287,7 +397,7 @@ export function StarWishScene({
                   }
                   transition={
                     isNext
-                      ? { duration: 1.2, repeat: Infinity, ease: 'easeInOut' }
+                      ? { duration: 1.15, repeat: Infinity, ease: 'easeInOut' }
                       : STORYBOOK_SPRING_BOUNCY
                   }
                   className={`-translate-x-1/2 -translate-y-1/2 absolute z-20 w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center font-mono text-xs font-bold border-2 transition-colors ${
@@ -305,7 +415,7 @@ export function StarWishScene({
           </div>
         </motion.section>
 
-        {/* Lantern Wish Form */}
+        {/* Wish Form */}
         <motion.section
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -316,10 +426,10 @@ export function StarWishScene({
             <FigoSketch className="w-12 h-12 shrink-0" />
             <div className="space-y-0.5">
               <h2 className="font-display text-2xl font-bold text-[#1A1917]">
-                {hasName ? `Send a Wish Into ${cleanName}’s Sky` : 'Send a Wish Into the Stars'}
+                {hasName ? `Throw a Wish Up, ${cleanName}` : 'Send a Wish Up'}
               </h2>
               <p className="font-hand text-lg text-[#5C5852]">
-                Write a little hope for next year and Figo will float it right up into the night sky.
+                Type something you want for next year and float it into the sky.
               </p>
             </div>
           </div>
@@ -330,7 +440,7 @@ export function StarWishScene({
               maxLength={120}
               value={wishDraft}
               onChange={(e) => setWishDraft(e.target.value)}
-              placeholder="Write a Christmas wish for the stars..."
+              placeholder="Write a wish..."
               className="flex-1 px-4 py-2.5 bg-white border-2 border-[#1A1917] font-hand text-xl text-[#1A1917]"
             />
             <motion.button
@@ -339,7 +449,7 @@ export function StarWishScene({
               className="comic-btn-primary px-6 py-2.5 rounded-xl font-hand text-xl inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
             >
               <Send className="w-4 h-4" />
-              <span>Release Wish</span>
+              <span>Send Wish</span>
             </motion.button>
           </form>
 
@@ -352,7 +462,7 @@ export function StarWishScene({
                 className="font-hand text-xl text-[#2F6B3B] inline-flex items-center gap-1.5"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Your wish floated safely up into Figo’s starry sky!</span>
+                <span>Sent! It's up there now.</span>
               </motion.p>
             )}
           </AnimatePresence>

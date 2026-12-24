@@ -52,9 +52,7 @@ import {
   ALL_SECRETS_BONUS_TIDBIT,
   loadDiscoveredSecrets,
   loadOpenedMailIds,
-  loadVisitedScenes,
   markMailOpened,
-  markSceneVisited,
   PARTY_ROOM_SECRET,
   saveDiscoveredSecret,
   SECRET_TIDBITS,
@@ -107,9 +105,7 @@ export default function App() {
   const [openedMailIds, setOpenedMailIds] = useState<string[]>(() =>
     loadOpenedMailIds()
   );
-  const [visitedScenes, setVisitedScenes] = useState<SceneId[]>(() =>
-    loadVisitedScenes()
-  );
+  const [visitedScenes, setVisitedScenes] = useState<SceneId[]>([]);
   const [activeTidbit, setActiveTidbit] = useState<SecretMeta | null>(null);
   const [activeTidbitIsNew, setActiveTidbitIsNew] = useState(false);
   const [pendingGrandReward, setPendingGrandReward] = useState(false);
@@ -125,7 +121,7 @@ export default function App() {
   const handleSelectScene = useCallback((target: SceneId) => {
     setScene(target);
     if (target !== 'opening' && target !== 'neighbourhood') {
-      setVisitedScenes(markSceneVisited(target));
+      setVisitedScenes((prev) => (prev.includes(target) ? prev : [...prev, target]));
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);

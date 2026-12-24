@@ -29,56 +29,44 @@ const TICKETS: GoldenTicketSpec[] = [
   {
     id: 'movie_veto',
     number: 'NO. 01',
-    title: 'Movie Night Veto',
-    perk: 'Pick the film, claim the comfiest blanket corner, and choose the snacks—zero debating allowed.',
-    finePrint: 'Valid all winter · Unlimited cuddle refills',
+    title: 'You Pick the Movie',
+    perk: 'Full veto power tonight. Whatever you put on, I watch without sighing once, and you get the good side of the blanket.',
+    finePrint: "I'm allowed one snack pick",
     accent: '#C53127',
   },
   {
     id: 'cocoa_run',
     number: 'NO. 02',
-    title: 'Midnight Cocoa Run',
-    perk: 'Good for one warm hot chocolate, extra marshmallows, and cozy comfort food whenever you say the word.',
-    finePrint: 'Redeemable even in fuzzy socks',
+    title: 'Late-Night Food Run',
+    perk: "Cali B, hot chocolate, or whatever random thing you're craving at midnight. Say the word and we're going.",
+    finePrint: 'Yes, even if I was already in bed',
     accent: '#2F6B3B',
   },
   {
     id: 'kitchen_dance',
     number: 'NO. 03',
-    title: 'One Slow Dance',
-    perk: 'Put on our favourite song beside the twinkling tree lights for an unhurried living-room slow dance.',
-    finePrint: 'Approved by Figo the cocker spaniel',
+    title: 'Living-Room Slow Dance',
+    perk: "Put on our song and dance with me like nobody's watching. Pillow fight afterwards is optional.",
+    finePrint: 'No making fun of my moves',
     accent: '#B68018',
   },
   {
     id: 'warm_hug',
     number: 'NO. 04',
-    title: 'Extra Babying Pass',
-    perk: 'One full day of forehead kisses, zero boring chores, and my proudest cheering in your corner.',
-    finePrint: 'Never expires · Ever',
+    title: 'Full Babying Day',
+    perk: "Unlimited forehead kisses, you don't do a single annoying chore, and I hype up literally everything you say.",
+    finePrint: 'No expiry · cash in whenever',
     accent: '#233B52',
   },
 ];
 
-const REDEEM_KEY = 'figo_scratch_redeemed_v1';
-const SCRATCH_KEY = 'figo_scratch_revealed_v1';
-
-function loadList(key: string): string[] {
-  try {
-    const raw = window.localStorage.getItem(key);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveList(key: string, list: string[]) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(list));
-  } catch {
-    // ignore storage errors
-  }
+interface FoilSpark {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
 }
 
 interface ScratchCardProps {
@@ -100,8 +88,19 @@ function ScratchTicketCard({
 }: ScratchCardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const scratchingRef = useRef(false);
+  const lastPtRef = useRef<{ x: number; y: number } | null>(null);
   const strokesRef = useRef(0);
+  const sparkIdRef = useRef(1);
+  const timersRef = useRef<number[]>([]);
   const [percent, setPercent] = useState(revealed ? 100 : 0);
+  const [sparks, setSparks] = useState<FoilSpark[]>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const id of timersRef.current) window.clearTimeout(id);
+      timersRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -113,35 +112,79 @@ function ScratchTicketCard({
     const h = canvas.height;
     ctx.globalCompositeOperation = 'source-over';
 
-    // Shiny gold-foil gradient coat
+    // Metallic brushed gold-foil coat
     const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#D9A72B');
-    grad.addColorStop(0.32, '#F7D86A');
-    grad.addColorStop(0.65, '#C9951E');
-    grad.addColorStop(1, '#F2CA52');
+    grad.addColorStop(0, '#C99621');
+    grad.addColorStop(0.24, '#F5D66B');
+    grad.addColorStop(0.48, '#E4B83A');
+    grad.addColorStop(0.72, '#FBE28A');
+    grad.addColorStop(1, '#BE8A1B');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle diagonal shimmer lines
+    // Soft diagonal sheen bands
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-    ctx.lineWidth = 4;
-    for (let x = -h; x < w + h; x += 26) {
+    ctx.lineWidth = 5;
+    for (let x = -h; x < w + h; x += 30) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x + h * 0.65, h);
       ctx.stroke();
     }
 
-    // Center stamped prompt
+    // Fine foil grain speckles so it feels tactile like a real scratch card
+    for (let i = 0; i < 240; i += 1) {
+      const gx = Math.random() * w;
+      const gy = Math.random() * h;
+      ctx.fillStyle =
+        i % 2 === 0 ? 'rgba(255,255,255,0.32)' : 'rgba(92,62,8,0.12)';
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+
+    // Embossed dashed inner ticket frame
+    ctx.save();
+    ctx.setLineDash([7, 6]);
+    ctx.strokeStyle = 'rgba(74, 49, 6, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.restore();
+
+    // Center stamp
     ctx.fillStyle = '#4A3106';
-    ctx.font = 'bold 20px "Patrick Hand", cursive, sans-serif';
+    ctx.font = 'bold 26px "Patrick Hand", cursive, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Scratch here with mouse or finger ✦', w / 2, h / 2 - 4);
+    ctx.fillText('Scratch me off ✦', w / 2, h / 2 - 4);
     ctx.font = '12px monospace';
-    ctx.fillText(`GOLDEN TICKET · ${ticket.number}`, w / 2, h / 2 + 20);
+    ctx.fillText(`COUPON ${ticket.number}`, w / 2, h / 2 + 22);
+
     setPercent(0);
     strokesRef.current = 0;
+    lastPtRef.current = null;
   }, [revealed, resetSeed, ticket.number]);
+
+  const spawnFoilSparks = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = ((clientX - rect.left) / rect.width) * 100;
+    const py = ((clientY - rect.top) / rect.height) * 100;
+    const colors = ['#FFF5BE', '#F4C430', '#C9951E', '#FFFFFF'];
+    const batch: FoilSpark[] = Array.from({ length: 3 }, (_, i) => ({
+      id: sparkIdRef.current++,
+      x: px,
+      y: py,
+      vx: (Math.random() - 0.5) * 38,
+      vy: -(12 + Math.random() * 24),
+      color: colors[(sparkIdRef.current + i) % colors.length],
+    }));
+    const batchIds = new Set(batch.map((b) => b.id));
+    setSparks((prev) => [...prev.slice(-14), ...batch]);
+    const tid = window.setTimeout(() => {
+      setSparks((prev) => prev.filter((s) => !batchIds.has(s.id)));
+      timersRef.current = timersRef.current.filter((id) => id !== tid);
+    }, 420);
+    timersRef.current.push(tid);
+  };
 
   const checkRevealPercentage = () => {
     const canvas = canvasRef.current;
@@ -158,7 +201,7 @@ function ScratchTicketCard({
     }
     const pct = Math.round((cleared / Math.max(1, total)) * 100);
     setPercent(pct);
-    if (pct >= 46) {
+    if (pct >= 40) {
       onReveal(ticket.id);
     }
   };
@@ -174,11 +217,26 @@ function ScratchTicketCard({
     const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
 
     ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(x, y, 28, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 54;
+
+    if (lastPtRef.current) {
+      ctx.beginPath();
+      ctx.moveTo(lastPtRef.current.x, lastPtRef.current.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, 27, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    lastPtRef.current = { x, y };
 
     strokesRef.current += 1;
+    if (strokesRef.current % 3 === 0) {
+      spawnFoilSparks(e.clientX, e.clientY);
+    }
     if (strokesRef.current % 6 === 0) {
       checkRevealPercentage();
     }
@@ -201,15 +259,15 @@ function ScratchTicketCard({
         className="w-5 h-5 rounded-full bg-[#FAF7F0] border-2 border-[#1A1917] absolute -right-3 top-1/2 -translate-y-1/2 z-30"
       />
 
-      {/* Revealed Voucher Content */}
-      <div className="relative p-5 sm:p-6 min-h-[192px] flex flex-col justify-between gap-3">
+      {/* Revealed Coupon Content */}
+      <div className="relative p-5 sm:p-6 min-h-[200px] flex flex-col justify-between gap-3">
         <div className="flex items-start justify-between gap-2">
           <div>
             <p
               style={{ color: ticket.accent }}
               className="font-mono text-[11px] uppercase tracking-[0.16em] font-semibold"
             >
-              {ticket.number} · Christmas Voucher
+              {ticket.number} · For Riyan
             </p>
             <h2 className="font-display text-2xl font-bold text-[#1A1917] leading-tight mt-0.5">
               {ticket.title}
@@ -223,7 +281,7 @@ function ScratchTicketCard({
               transition={STORYBOOK_SPRING_BOUNCY}
               className="border-2 border-[#D93829] text-[#D93829] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest bg-white shrink-0"
             >
-              Claimed ✓
+              Used ✓
             </motion.span>
           )}
         </div>
@@ -243,24 +301,39 @@ function ScratchTicketCard({
               onClick={() => onRedeem(ticket.id)}
               className="px-3 py-1 bg-[#D93829] hover:bg-[#b92e21] text-white font-hand text-base border border-[#1A1917] shadow-[2px_2px_0px_#1A1917] rounded cursor-pointer"
             >
-              Stamp Claimed
+              Mark used
             </button>
           )}
         </div>
 
-        {/* Gold-Foil Scratch Overlay Canvas with smooth reveal fade */}
+        {/* Foil flake sparks when scratching */}
+        <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-30 overflow-hidden">
+          {sparks.map((s) => (
+            <motion.span
+              key={s.id}
+              initial={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+              animate={{ opacity: 0, x: s.vx, y: s.vy, scale: 0.2, rotate: 90 }}
+              transition={{ duration: 0.4, ease: 'easeOut' }}
+              style={{ left: `${s.x}%`, top: `${s.y}%`, backgroundColor: s.color }}
+              className="absolute w-2 h-2 rounded-sm"
+            />
+          ))}
+        </div>
+
+        {/* Gold-Foil Scratch Overlay Canvas */}
         <AnimatePresence>
           {!revealed && (
             <motion.canvas
               key="foil-layer"
               ref={canvasRef}
               width={480}
-              height={220}
+              height={224}
               initial={{ opacity: 1 }}
-              exit={{ opacity: 0, scale: 1.04 }}
-              transition={{ duration: 0.35 }}
+              exit={{ opacity: 0, scale: 1.05 }}
+              transition={{ duration: 0.32 }}
               onPointerDown={(e) => {
                 scratchingRef.current = true;
+                lastPtRef.current = null;
                 e.currentTarget.setPointerCapture(e.pointerId);
                 scratchAt(e);
               }}
@@ -271,9 +344,11 @@ function ScratchTicketCard({
               onPointerUp={() => {
                 if (scratchingRef.current) checkRevealPercentage();
                 scratchingRef.current = false;
+                lastPtRef.current = null;
               }}
               onPointerCancel={() => {
                 scratchingRef.current = false;
+                lastPtRef.current = null;
               }}
               className="absolute inset-0 w-full h-full z-20 cursor-crosshair touch-none"
             />
@@ -281,16 +356,16 @@ function ScratchTicketCard({
         </AnimatePresence>
       </div>
 
-      {/* Tiny progress ribbon */}
+      {/* Scratch progress footer */}
       {!revealed && (
         <div className="px-4 py-1.5 bg-[#FAF7F0] border-t border-[#1A1917]/20 flex items-center justify-between text-[11px] font-mono text-[#5C5852]">
-          <span>{percent > 0 ? `${percent}% scratched` : 'Rub gold foil to reveal'}</span>
+          <span>{percent > 0 ? `${percent}% scratched` : 'Drag across the gold foil'}</span>
           <button
             type="button"
             onClick={() => onReveal(ticket.id)}
             className="underline hover:text-[#D93829] cursor-pointer"
           >
-            Peek now
+            Reveal
           </button>
         </div>
       )}
@@ -302,43 +377,36 @@ export function ScratchTicketsScene({
   onBack,
   onCelebrate,
 }: ScratchTicketsSceneProps) {
-  const [revealedIds, setRevealedIds] = useState<string[]>(() =>
-    loadList(SCRATCH_KEY)
-  );
-  const [redeemedIds, setRedeemedIds] = useState<string[]>(() =>
-    loadList(REDEEM_KEY)
-  );
+  // Always start fresh & unscratched whenever the website is reopened
+  const [revealedIds, setRevealedIds] = useState<string[]>([]);
+  const [redeemedIds, setRedeemedIds] = useState<string[]>([]);
   const [resetSeed, setResetSeed] = useState(0);
+  const revealedIdsRef = useRef<Set<string>>(new Set());
+  const redeemedIdsRef = useRef<Set<string>>(new Set());
 
   const handleReveal = (id: string) => {
-    setRevealedIds((prev) => {
-      if (prev.includes(id)) return prev;
-      const next = [...prev, id];
-      saveList(SCRATCH_KEY, next);
-      playSecretChime();
-      playPartyPop();
-      onCelebrate();
-      return next;
-    });
+    if (revealedIdsRef.current.has(id)) return;
+    revealedIdsRef.current.add(id);
+    setRevealedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    playSecretChime();
+    playPartyPop();
+    onCelebrate();
   };
 
   const handleRedeem = (id: string) => {
-    setRedeemedIds((prev) => {
-      if (prev.includes(id)) return prev;
-      const next = [...prev, id];
-      saveList(REDEEM_KEY, next);
-      playPartyPop();
-      onCelebrate();
-      return next;
-    });
+    if (redeemedIdsRef.current.has(id)) return;
+    redeemedIdsRef.current.add(id);
+    setRedeemedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    playPartyPop();
+    onCelebrate();
   };
 
   const handleResetAll = () => {
     playPaperRustle();
+    revealedIdsRef.current.clear();
+    redeemedIdsRef.current.clear();
     setRevealedIds([]);
     setRedeemedIds([]);
-    saveList(SCRATCH_KEY, []);
-    saveList(REDEEM_KEY, []);
     setResetSeed((s) => s + 1);
   };
 
@@ -371,7 +439,7 @@ export function ScratchTicketsScene({
                 className="text-xs font-mono text-[#5C5852] hover:text-[#D93829] inline-flex items-center gap-1 underline underline-offset-4 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>Re-foil tickets</span>
+                <span>Reset foil</span>
               </button>
             )}
           </div>
@@ -395,13 +463,13 @@ export function ScratchTicketsScene({
 
           <div className="md:col-span-7 flex flex-col gap-2 px-1">
             <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#D93829]">
-              Gift 02 · Golden Scratch-Offs
+              Gift 02 · Scratch-Offs
             </p>
             <h1 className="font-display text-3xl font-bold text-[#1A1917]">
-              Scratch to Reveal Your Vouchers
+              Four Little Coupons
             </h1>
             <p className="font-hand text-xl text-[#5C5852] leading-snug">
-              Drag your finger or mouse across the shiny gold foil to uncover four holiday favors Figo stamped just for you.
+              Rub off the gold foil to see what you get. Cash them in whenever you want—no complaining allowed on my end.
             </p>
             {revealedIds.length === TICKETS.length && (
               <motion.div
@@ -410,7 +478,7 @@ export function ScratchTicketsScene({
                 className="pt-1 flex items-center gap-2 text-[#2F6B3B] font-hand text-xl"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>All four golden tickets unlocked! Cash them in anytime.</span>
+                <span>All four scratched! Text me whichever one you want to use first.</span>
               </motion.div>
             )}
           </div>
@@ -439,7 +507,7 @@ export function ScratchTicketsScene({
             className="comic-btn-secondary px-4 py-2 rounded-xl font-hand text-lg inline-flex items-center gap-2 cursor-pointer"
           >
             <FigoSketch className="w-8 h-8" />
-            <span>Ask Figo to toss golden sparkles</span>
+            <span>More confetti</span>
           </motion.button>
         </div>
       </div>
