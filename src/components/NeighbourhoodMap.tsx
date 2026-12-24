@@ -32,11 +32,13 @@ interface NeighbourhoodMapProps {
   snowEnabled: boolean;
   onToggleSnow: () => void;
   onOpenRiddles: () => void;
-  onOpenBackup?: () => void;
   onCelebrate: () => void;
 }
 
 const EXTRA_CORNERS: Array<{ id: SceneId; label: string }> = [
+  { id: 'mailbox', label: 'Red Mailbox' },
+  { id: 'story', label: 'Our Story' },
+  { id: 'picnic', label: 'Cocoa Blanket' },
   { id: 'music', label: 'Record Player' },
   { id: 'dressup', label: 'Dress-Up' },
   { id: 'comic', label: 'Photo Strip' },
@@ -55,7 +57,6 @@ export function NeighbourhoodMap({
   snowEnabled,
   onToggleSnow,
   onOpenRiddles,
-  onOpenBackup,
   onCelebrate,
 }: NeighbourhoodMapProps) {
   const [activeGift, setActiveGift] = useState<GiftBoxSpec | null>(null);
@@ -344,18 +345,6 @@ export function NeighbourhoodMap({
               >
                 {showExtras ? 'Hide extra pages' : 'Extra keepsake pages'}
               </button>
-              {onOpenBackup && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    playPaperRustle();
-                    onOpenBackup();
-                  }}
-                  className="underline underline-offset-4 hover:text-[#2F6B3B] cursor-pointer"
-                >
-                  Backup
-                </button>
-              )}
             </div>
 
             <div className="flex items-center gap-4">

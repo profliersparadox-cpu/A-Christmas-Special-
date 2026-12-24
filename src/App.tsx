@@ -11,21 +11,17 @@ import {
   where,
 } from 'firebase/firestore';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { Download, Eye, FileEdit, Pencil, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AmbientOverlay } from './components/AmbientOverlay';
-import { BackupModal } from './components/BackupModal';
 import { CelebrationRoomScene } from './components/CelebrationRoomScene';
 import { ConfettiCanvas } from './components/ConfettiCanvas';
 import { DoghouseScene } from './components/DoghouseScene';
-import { EditionEditorModal } from './components/EditionEditorModal';
 import { FinalLetterScene } from './components/FinalLetterScene';
 import { FriendshipComicScene } from './components/FriendshipComicScene';
 import { LightboxModal } from './components/LightboxModal';
 import { MailboxScene } from './components/MailboxScene';
 import { MusicCornerScene } from './components/MusicCornerScene';
 import { NeighbourhoodMap } from './components/NeighbourhoodMap';
-import { NoteComposerModal } from './components/NoteComposerModal';
 import { OpeningScene } from './components/OpeningScene';
 import { OurStoryScene } from './components/OurStoryScene';
 import { PicnicScene } from './components/PicnicScene';
@@ -49,18 +45,8 @@ import {
 import {
   type BirthdayBook,
   type BirthdayNote,
-  type DoghouseKeepsakeItem,
-  type DraftAttachment,
-  type EditionTheme,
-  type MailboxLetterItem,
   type NoteAttachment,
-  type NoteCategory,
-  type NoteStamp,
-  type PicnicObjectItem,
   type SceneId,
-  type StoryEventItem,
-  type TypewriterNoteItem,
-  type WorldSettings,
 } from './types';
 import {
   ALL_SECRETS_BONUS_TIDBIT,
@@ -76,29 +62,11 @@ import {
   STAIRWELL_SECRET,
   SUNSET_STAR_SECRET,
 } from './utils/discoveryStore';
-import {
-  DEFAULT_BOOK,
-  DEFAULT_NOTES,
-  loadLocalKeepsake,
-  saveLocalKeepsake,
-} from './utils/localStore';
-import {
-  loadWorldData,
-  loadWorldDataBackup,
-  type PeanutsWorldData,
-  saveWorldData,
-} from './utils/peanutsWorldStore';
-import {
-  buildFullBackup,
-  downloadBackupFile,
-  type FullBackupPayload,
-  saveSnapshot,
-} from './utils/backupStore';
+import { DEFAULT_BOOK, DEFAULT_NOTES } from './utils/localStore';
+import { getDefaultWorldData } from './utils/peanutsWorldStore';
 import { preloadGiftAssets, preloadOpeningAssets } from './utils/imagePreload';
 import { SCENE_TRANSITION } from './utils/motionTokens';
 import { playSecretChime } from './utils/soundFx';
-
-const EDITOR_MODE_KEY = 'beagle_post_editor_mode_v1';
 
 function parseGiftHash(): string | null {
   const hash = window.location.hash || '';
@@ -106,13 +74,8 @@ function parseGiftHash(): string | null {
   return match ? match[1] : null;
 }
 
-function loadInitialEditorMode(): boolean {
-  try {
-    return window.localStorage.getItem(EDITOR_MODE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
+const noop = () => {};
+const noopAsync = async () => {};
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -127,12 +90,6 @@ export default function App() {
   const [loadingBook, setLoadingBook] = useState(() => Boolean(parseGiftHash()));
   const [bookLoadError, setBookLoadError] = useState<string | null>(null);
 
-  const [localBook, setLocalBook] = useState<BirthdayBook>(DEFAULT_BOOK);
-  const [localNotes, setLocalNotes] = useState<BirthdayNote[]>(DEFAULT_NOTES);
-  const [localAttachments, setLocalAttachments] = useState<
-    Record<string, NoteAttachment[]>
-  >({});
-
   const [cloudNotes, setCloudNotes] = useState<BirthdayNote[]>([]);
   const [cloudAttachments, setCloudAttachments] = useState<
     Record<string, NoteAttachment[]>
@@ -142,7 +99,6 @@ export default function App() {
   const [lightboxAttachment, setLightboxAttachment] =
     useState<NoteAttachment | null>(null);
 
-  // Interactive discovery, snowfall, confetti, and secret tidbit state
   const [confettiBurstKey, setConfettiBurstKey] = useState(0);
   const [snowEnabled, setSnowEnabled] = useState(true);
   const [discoveredSecrets, setDiscoveredSecrets] = useState<string[]>(() =>
@@ -159,39 +115,8 @@ export default function App() {
   const [pendingGrandReward, setPendingGrandReward] = useState(false);
   const [riddleLedgerOpen, setRiddleLedgerOpen] = useState(false);
 
-  // Restored Editor Mode & local editing modal state
-  const [editorMode, setEditorMode] = useState<boolean>(() =>
-    loadInitialEditorMode()
-  );
-  const [editionEditorOpen, setEditionEditorOpen] = useState(false);
-  const [composerOpen, setComposerOpen] = useState(false);
-  const [composerDefaults, setComposerDefaults] = useState<{
-    category: NoteCategory;
-    stamp: NoteStamp;
-    giftLabel: string | null;
-  }>({
-    category: 'letter',
-    stamp: 'typewriter',
-    giftLabel: null,
-  });
-  const [editingNote, setEditingNote] = useState<BirthdayNote | null>(null);
-  const [exportNotice, setExportNotice] = useState(false);
-  const [backupOpen, setBackupOpen] = useState(false);
   const fetchingAttRef = useRef<Set<string>>(new Set());
-  const exportTimerRef = useRef<number | null>(null);
-  const worldSaveTimerRef = useRef<number | null>(null);
-  const hasBootedWorldRef = useRef(false);
-
-  useEffect(() => {
-    return () => {
-      if (exportTimerRef.current !== null) {
-        window.clearTimeout(exportTimerRef.current);
-      }
-      if (worldSaveTimerRef.current !== null) {
-        window.clearTimeout(worldSaveTimerRef.current);
-      }
-    };
-  }, []);
+  const worldData = useMemo(() => getDefaultWorldData(), []);
 
   const triggerCelebrate = useCallback(() => {
     setConfettiBurstKey((k) => k + 1);
@@ -254,11 +179,6 @@ export default function App() {
   useEffect(() => {
     preloadOpeningAssets();
     const cancelGiftPreload = preloadGiftAssets();
-    void loadLocalKeepsake().then((state) => {
-      setLocalBook(state.book);
-      setLocalNotes(state.notes);
-      setLocalAttachments(state.attachmentsByNote);
-    });
     const onHashChange = () => {
       setGiftBookId(parseGiftHash());
     };
@@ -330,12 +250,12 @@ export default function App() {
             });
           } else {
             setGiftBook(null);
-            setBookLoadError('This birthday keepsake was not found or is private.');
+            setBookLoadError('This Christmas keepsake was not found or is private.');
           }
         })
         .catch(() => {
           setGiftBook(null);
-          setBookLoadError('This birthday keepsake is private or unavailable.');
+          setBookLoadError('This Christmas keepsake is private or unavailable.');
         })
         .finally(() => setLoadingBook(false));
       return;
@@ -359,26 +279,7 @@ export default function App() {
   }, [giftBookId, giftBook, uid, books, activeBookId]);
 
   const isCloudMode = Boolean(activeCloudBook);
-  const activeBook = activeCloudBook ?? localBook;
-  const effectiveBookId = activeBook?.id ?? 'local_birthday_gift';
-
-  const [worldData, setWorldData] = useState<PeanutsWorldData>(() =>
-    loadWorldData(effectiveBookId)
-  );
-
-  useEffect(() => {
-    let active = true;
-    const loaded = loadWorldData(effectiveBookId);
-    setWorldData(loaded);
-    void loadWorldDataBackup(effectiveBookId).then((backup) => {
-      if (!active || !backup) return;
-      setWorldData(backup);
-    });
-    return () => {
-      active = false;
-    };
-  }, [effectiveBookId]);
-
+  const activeBook = activeCloudBook ?? DEFAULT_BOOK;
   const activeCloudBookId = activeCloudBook?.id ?? null;
 
   useEffect(() => {
@@ -460,339 +361,10 @@ export default function App() {
     fetchAttachmentsForNote,
   ]);
 
-  const notes = isCloudMode ? cloudNotes : localNotes;
-  const attachmentsByNote = isCloudMode ? cloudAttachments : localAttachments;
-
-  const canWrite = !giftBookId && editorMode;
-  const honoreeName = activeBook?.honoreeName ?? 'You';
-  const defaultAuthorName = user?.displayName || 'From Me';
-
-  const handleToggleEditorMode = useCallback(() => {
-    setEditorMode((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(EDITOR_MODE_KEY, String(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }, []);
-
-  const getCurrentSnapshotOverrides = useCallback(
-    () => ({
-      bookId: effectiveBookId,
-      book: localBook,
-      notes: localNotes,
-      attachmentsByNote: localAttachments,
-      worldData,
-    }),
-    [effectiveBookId, localAttachments, localBook, localNotes, worldData]
-  );
-
-  const handleUpdateWorldData = useCallback(
-    (updater: (prev: PeanutsWorldData) => PeanutsWorldData) => {
-      setWorldData((prev) => {
-        const next = updater(prev);
-        saveWorldData(effectiveBookId, next);
-        if (worldSaveTimerRef.current !== null) {
-          window.clearTimeout(worldSaveTimerRef.current);
-        }
-        if (hasBootedWorldRef.current) {
-          worldSaveTimerRef.current = window.setTimeout(() => {
-            void saveSnapshot('Auto Backup', {
-              bookId: effectiveBookId,
-              book: localBook,
-              notes: localNotes,
-              attachmentsByNote: localAttachments,
-              worldData: next,
-            });
-            worldSaveTimerRef.current = null;
-          }, 1500);
-        }
-        return next;
-      });
-    },
-    [effectiveBookId, localAttachments, localBook, localNotes]
-  );
-
-  useEffect(() => {
-    hasBootedWorldRef.current = true;
-  }, []);
-
-  const handleUpdateDoghouseItem = useCallback(
-    (updated: DoghouseKeepsakeItem) => {
-      handleUpdateWorldData((prev) => ({
-        ...prev,
-        doghouseItems: prev.doghouseItems.map((item) =>
-          item.id === updated.id ? updated : item
-        ),
-      }));
-    },
-    [handleUpdateWorldData]
-  );
-
-  const handleUpdatePicnicItem = useCallback(
-    (updated: PicnicObjectItem) => {
-      handleUpdateWorldData((prev) => ({
-        ...prev,
-        picnicItems: prev.picnicItems.map((item) =>
-          item.id === updated.id ? updated : item
-        ),
-      }));
-    },
-    [handleUpdateWorldData]
-  );
-
-  const handleUpdateMailboxLetters = useCallback(
-    (updater: (prev: MailboxLetterItem[]) => MailboxLetterItem[]) => {
-      handleUpdateWorldData((prev) => ({
-        ...prev,
-        mailboxLetters: updater(prev.mailboxLetters),
-      }));
-    },
-    [handleUpdateWorldData]
-  );
-
-  const handleUpdateTypewriterNotes = useCallback(
-    (updater: (prev: TypewriterNoteItem[]) => TypewriterNoteItem[]) => {
-      handleUpdateWorldData((prev) => ({
-        ...prev,
-        typewriterNotes: updater(prev.typewriterNotes),
-      }));
-    },
-    [handleUpdateWorldData]
-  );
-
-  const handleUpdateStoryEvents = useCallback(
-    (updater: (prev: StoryEventItem[]) => StoryEventItem[]) => {
-      handleUpdateWorldData((prev) => ({
-        ...prev,
-        storyEvents: updater(prev.storyEvents),
-      }));
-    },
-    [handleUpdateWorldData]
-  );
-
-  const handleHideStarterPanel = useCallback(
-    (id: string) => {
-      handleUpdateWorldData((prev) => ({
-        ...prev,
-        hiddenStarterPanelIds: prev.hiddenStarterPanelIds.includes(id)
-          ? prev.hiddenStarterPanelIds
-          : [...prev.hiddenStarterPanelIds, id],
-      }));
-    },
-    [handleUpdateWorldData]
-  );
-
-  const handleUpdateSettings = useCallback(
-    (partial: Partial<WorldSettings>) => {
-      handleUpdateWorldData((prev) => ({
-        ...prev,
-        settings: { ...prev.settings, ...partial },
-      }));
-    },
-    [handleUpdateWorldData]
-  );
-
-  const handleOpenComposer = useCallback(
-    (defaults: {
-      category: NoteCategory;
-      stamp: NoteStamp;
-      giftLabel: string;
-    }) => {
-      setEditingNote(null);
-      setComposerDefaults({
-        category: defaults.category,
-        stamp: defaults.stamp,
-        giftLabel: defaults.giftLabel,
-      });
-      setComposerOpen(true);
-    },
-    []
-  );
-
-  const handleEditNote = useCallback((note: BirthdayNote) => {
-    setEditingNote(note);
-    setComposerDefaults({
-      category: note.category,
-      stamp: note.stamp,
-      giftLabel: null,
-    });
-    setComposerOpen(true);
-  }, []);
-
-  const handleSaveNote = useCallback(
-    async (payload: {
-      noteId?: string;
-      authorName: string;
-      title: string;
-      body: string;
-      category: NoteCategory;
-      stamp: NoteStamp;
-      newAttachments: DraftAttachment[];
-      removedAttachmentIds: string[];
-    }) => {
-      const nowIso = new Date().toISOString();
-      const targetId =
-        payload.noteId ||
-        `note_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-
-      const createdAtts: NoteAttachment[] = payload.newAttachments.map((d) => ({
-        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        bookId: localBook.id,
-        noteId: targetId,
-        authorId: 'local',
-        kind: d.kind,
-        name: d.name,
-        mimeType: d.mimeType,
-        sizeBytes: d.sizeBytes,
-        dataUrl: d.dataUrl,
-        externalUrl: d.externalUrl,
-        caption: d.caption,
-        createdAtIso: nowIso,
-      }));
-
-      const existingAtts = localAttachments[targetId] ?? [];
-      const keptAtts = existingAtts.filter(
-        (att) => !payload.removedAttachmentIds.includes(att.id)
-      );
-      const nextAttsForNote = [...keptAtts, ...createdAtts];
-      const nextAttachmentsByNote = {
-        ...localAttachments,
-        [targetId]: nextAttsForNote,
-      };
-
-      const existingNote = payload.noteId
-        ? localNotes.find((n) => n.id === payload.noteId)
-        : undefined;
-
-      const nextNote: BirthdayNote = existingNote
-        ? {
-            ...existingNote,
-            authorName: payload.authorName,
-            title: payload.title,
-            body: payload.body,
-            category: payload.category,
-            stamp: payload.stamp,
-            attachmentCount: nextAttsForNote.length,
-          }
-        : {
-            id: targetId,
-            bookId: localBook.id,
-            authorId: 'local',
-            authorName: payload.authorName,
-            title: payload.title,
-            body: payload.body,
-            category: payload.category,
-            stamp: payload.stamp,
-            isPinned: false,
-            attachmentCount: nextAttsForNote.length,
-            createdAtIso: nowIso,
-          };
-
-      const nextNotes = existingNote
-        ? localNotes.map((n) => (n.id === targetId ? nextNote : n))
-        : [nextNote, ...localNotes];
-
-      setLocalNotes(nextNotes);
-      setLocalAttachments(nextAttachmentsByNote);
-      await saveLocalKeepsake({
-        book: localBook,
-        notes: nextNotes,
-        attachmentsByNote: nextAttachmentsByNote,
-      });
-      void saveSnapshot('Auto Backup', {
-        bookId: effectiveBookId,
-        book: localBook,
-        notes: nextNotes,
-        attachmentsByNote: nextAttachmentsByNote,
-        worldData,
-      });
-    },
-    [effectiveBookId, localAttachments, localBook, localNotes, worldData]
-  );
-
-  const handleDeleteNote = useCallback(
-    (note: BirthdayNote) => {
-      const nextNotes = localNotes.filter((n) => n.id !== note.id);
-      const nextAttachments = { ...localAttachments };
-      delete nextAttachments[note.id];
-      setLocalNotes(nextNotes);
-      setLocalAttachments(nextAttachments);
-      void saveLocalKeepsake({
-        book: localBook,
-        notes: nextNotes,
-        attachmentsByNote: nextAttachments,
-      });
-      void saveSnapshot('Auto Backup', {
-        bookId: effectiveBookId,
-        book: localBook,
-        notes: nextNotes,
-        attachmentsByNote: nextAttachments,
-        worldData,
-      });
-    },
-    [effectiveBookId, localAttachments, localBook, localNotes, worldData]
-  );
-
-  const handleSaveEdition = useCallback(
-    async (values: {
-      honoreeName: string;
-      headline: string;
-      subheadline: string;
-      birthdayDate: string;
-      editionTheme: EditionTheme;
-    }) => {
-      const nextBook: BirthdayBook = {
-        ...localBook,
-        ...values,
-      };
-      setLocalBook(nextBook);
-      await saveLocalKeepsake({
-        book: nextBook,
-        notes: localNotes,
-        attachmentsByNote: localAttachments,
-      });
-      void saveSnapshot('Auto Backup', {
-        bookId: effectiveBookId,
-        book: nextBook,
-        notes: localNotes,
-        attachmentsByNote: localAttachments,
-        worldData,
-      });
-    },
-    [effectiveBookId, localAttachments, localBook, localNotes, worldData]
-  );
-
-  const handleExportBackup = useCallback(() => {
-    void buildFullBackup('Downloaded Backup', getCurrentSnapshotOverrides())
-      .then((payload) => {
-        downloadBackupFile(payload);
-        setExportNotice(true);
-        if (exportTimerRef.current !== null) {
-          window.clearTimeout(exportTimerRef.current);
-        }
-        exportTimerRef.current = window.setTimeout(() => {
-          setExportNotice(false);
-          exportTimerRef.current = null;
-        }, 2200);
-      })
-      .catch(() => {
-        // ignore export errors
-      });
-  }, [getCurrentSnapshotOverrides]);
-
-  const handleBackupRestored = useCallback((payload: FullBackupPayload) => {
-    setLocalBook(payload.book);
-    setLocalNotes(payload.notes);
-    setLocalAttachments(payload.attachmentsByNote);
-    setWorldData(payload.worldData);
-    setDiscoveredSecrets(payload.progress.discoveredSecrets);
-    setOpenedMailIds(payload.progress.openedMailIds);
-    setVisitedScenes(payload.progress.visitedScenes);
-  }, []);
+  const notes = isCloudMode ? cloudNotes : DEFAULT_NOTES;
+  const attachmentsByNote = isCloudMode ? cloudAttachments : {};
+  const honoreeName = activeBook.honoreeName || 'Riyan';
+  const defaultAuthorName = user?.displayName || 'Your Secret Santa';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -800,315 +372,227 @@ export default function App() {
         <AmbientOverlay enabled={snowEnabled} />
         <ConfettiCanvas burstKey={confettiBurstKey} />
 
-      {loadingBook && !activeBook ? (
-        <main className="min-h-screen flex items-center justify-center p-6">
-          <div className="comic-panel p-8 text-center">
-            <p className="font-hand text-2xl text-[#5C5852]">
-              Opening Figo’s Christmas gifts...
-            </p>
-          </div>
-        </main>
-      ) : giftBookId && bookLoadError ? (
-        <main className="min-h-screen flex items-center justify-center p-6">
-          <div className="comic-panel p-8 max-w-md w-full text-center">
-            <h1 className="font-display text-2xl font-bold mb-2">
-              This Christmas keepsake is private
-            </h1>
-            <p className="text-sm text-[#5C5852] mb-6">{bookLoadError}</p>
-            <button
-              type="button"
-              onClick={() => {
-                window.location.hash = '';
-              }}
-              className="comic-btn-primary px-5 py-2.5 text-sm font-semibold rounded cursor-pointer"
-            >
-              Open Christmas Gifts
-            </button>
-          </div>
-        </main>
-      ) : (
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={scene}
-            initial={{ opacity: 0, y: 16, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.985 }}
-            transition={SCENE_TRANSITION}
-          >
-            {scene === 'opening' ? (
-              <OpeningScene
-                honoreeName={honoreeName}
-                greetingText={worldData.settings.openingGreeting}
-                onEnterNeighbourhood={() => handleSelectScene('neighbourhood')}
-                onDiscoverSecret={handleDiscoverSecret}
-                onCelebrate={triggerCelebrate}
-              />
-      ) : scene === 'neighbourhood' ? (
-        <NeighbourhoodMap
-          honoreeName={honoreeName}
-          onSelectScene={handleSelectScene}
-          onOpenOpening={() => handleSelectScene('opening')}
-          onDiscoverSecret={handleDiscoverSecret}
-          discoveredSecrets={discoveredSecrets}
-          visitedScenes={visitedScenes}
-          snowEnabled={snowEnabled}
-          onToggleSnow={() => setSnowEnabled((s) => !s)}
-          onOpenRiddles={() => setRiddleLedgerOpen(true)}
-          onOpenBackup={() => setBackupOpen(true)}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : scene === 'doghouse' ? (
-        <DoghouseScene
-          items={worldData.doghouseItems}
-          onUpdateItem={handleUpdateDoghouseItem}
-          notes={notes}
-          attachmentsByNote={attachmentsByNote}
-          canWrite={canWrite}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onOpenComposer={handleOpenComposer}
-          onEditNote={handleEditNote}
-          onDeleteNote={handleDeleteNote}
-          onOpenLightbox={(att) => setLightboxAttachment(att)}
-          onSaveNote={handleSaveNote}
-          onDiscoverSecret={handleDiscoverSecret}
-        />
-      ) : scene === 'mailbox' ? (
-        <MailboxScene
-          defaultAuthorName={defaultAuthorName}
-          letters={worldData.mailboxLetters}
-          onUpdateLetters={handleUpdateMailboxLetters}
-          notes={notes}
-          attachmentsByNote={attachmentsByNote}
-          canWrite={canWrite}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onEditNote={handleEditNote}
-          onDeleteNote={handleDeleteNote}
-          onOpenLightbox={(att) => setLightboxAttachment(att)}
-          openedMailIds={openedMailIds}
-          onMarkMailOpened={handleMarkMailOpened}
-          onDiscoverSecret={handleDiscoverSecret}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : scene === 'story' ? (
-        <OurStoryScene
-          events={worldData.storyEvents}
-          onUpdateEvents={handleUpdateStoryEvents}
-          canWrite={canWrite}
-          onBack={() => handleSelectScene('neighbourhood')}
-        />
-      ) : scene === 'dressup' ? (
-        <SnoopyDressUpScene
-          honoreeName={honoreeName}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : scene === 'football' ? (
-        <SnoopyFootballScene
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : scene === 'stairwell' ? (
-        <StairwellScene
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-          onDiscoverSecret={handleDiscoverSecret}
-        />
-      ) : scene === 'comic' ? (
-        <FriendshipComicScene
-          defaultAuthorName={defaultAuthorName}
-          hiddenStarterPanelIds={worldData.hiddenStarterPanelIds}
-          onHideStarterPanel={handleHideStarterPanel}
-          notes={notes}
-          attachmentsByNote={attachmentsByNote}
-          canWrite={canWrite}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onOpenComposer={handleOpenComposer}
-          onEditNote={handleEditNote}
-          onDeleteNote={handleDeleteNote}
-          onSaveNote={handleSaveNote}
-          onDiscoverSecret={handleDiscoverSecret}
-        />
-      ) : scene === 'picnic' ? (
-        <PicnicScene
-          items={worldData.picnicItems}
-          onUpdateItem={handleUpdatePicnicItem}
-          canWrite={canWrite}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onDiscoverSecret={handleDiscoverSecret}
-        />
-      ) : scene === 'typewriter' ? (
-        <TypewriterScene
-          typewriterNotes={worldData.typewriterNotes}
-          onUpdateTypewriterNotes={handleUpdateTypewriterNotes}
-          notes={notes}
-          canWrite={canWrite}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onEditNote={handleEditNote}
-          onDeleteNote={handleDeleteNote}
-          onDiscoverSecret={handleDiscoverSecret}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : scene === 'music' ? (
-        <MusicCornerScene
-          settings={worldData.settings}
-          onUpdateSettings={handleUpdateSettings}
-          canWrite={canWrite}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onDiscoverSecret={handleDiscoverSecret}
-        />
-      ) : scene === 'celebration' ? (
-        <CelebrationRoomScene
-          honoreeName={honoreeName}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-          onDiscoverSecret={handleDiscoverSecret}
-        />
-      ) : scene === 'snowglobe' ? (
-        <SnowGlobeScene
-          honoreeName={honoreeName}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : scene === 'tickets' ? (
-        <ScratchTicketsScene
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : scene === 'treats' ? (
-        <TreatCatchGameScene
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : scene === 'starry' ? (
-        <StarWishScene
-          honoreeName={honoreeName}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-        />
-      ) : (
-        <FinalLetterScene
-          honoreeName={honoreeName}
-          settings={worldData.settings}
-          onUpdateSettings={handleUpdateSettings}
-          canWrite={canWrite}
-          onBack={() => handleSelectScene('neighbourhood')}
-          onCelebrate={triggerCelebrate}
-          onDiscoverSecret={handleDiscoverSecret}
-        />
-      )}
-          </motion.div>
-        </AnimatePresence>
-      )}
-
-      <LightboxModal
-        attachment={lightboxAttachment}
-        onClose={() => setLightboxAttachment(null)}
-      />
-
-      <RiddleLedgerModal
-        open={riddleLedgerOpen}
-        discoveredIds={discoveredSecrets}
-        onClose={() => setRiddleLedgerOpen(false)}
-        onSelectFound={(tidbit) => {
-          setRiddleLedgerOpen(false);
-          setActiveTidbitIsNew(false);
-          setActiveTidbit(tidbit);
-          playSecretChime();
-        }}
-      />
-
-      <SecretTidbitModal
-        tidbit={activeTidbit}
-        isNew={activeTidbitIsNew}
-        onClose={handleCloseTidbit}
-      />
-
-      <NoteComposerModal
-        isOpen={composerOpen}
-        bookId={effectiveBookId}
-        defaultAuthorName={defaultAuthorName}
-        defaultCategory={composerDefaults.category}
-        defaultStamp={composerDefaults.stamp}
-        giftContextLabel={composerDefaults.giftLabel}
-        editingNote={editingNote}
-        existingAttachments={
-          editingNote ? attachmentsByNote[editingNote.id] ?? [] : []
-        }
-        onClose={() => {
-          setComposerOpen(false);
-          setEditingNote(null);
-        }}
-        onSave={handleSaveNote}
-      />
-
-      <EditionEditorModal
-        isOpen={editionEditorOpen}
-        mode="edit"
-        initialBook={localBook}
-        onClose={() => setEditionEditorOpen(false)}
-        onSubmit={handleSaveEdition}
-      />
-
-      <BackupModal
-        open={backupOpen}
-        onClose={() => setBackupOpen(false)}
-        onRestored={handleBackupRestored}
-        getCurrentSnapshotOverrides={getCurrentSnapshotOverrides}
-      />
-
-      {/* Restored Corner Editor Mode Toolbar (hidden on shared #gift=... links) */}
-      {!giftBookId && (
-        <div
-          aria-label="Keepsake Editor Controls"
-          className="fixed bottom-4 right-4 z-50 flex flex-wrap items-center justify-end gap-2"
-        >
-          {editorMode ? (
-            <div className="flex flex-wrap items-center gap-1.5 bg-[#FAF7F0] border-2 border-[#1A1917] shadow-[3px_3px_0px_#1A1917] p-1.5">
+        {loadingBook && !activeBook ? (
+          <main className="min-h-screen flex items-center justify-center p-6">
+            <div className="comic-panel p-8 text-center">
+              <p className="font-hand text-2xl text-[#5C5852]">
+                Opening Figo’s Christmas gifts...
+              </p>
+            </div>
+          </main>
+        ) : giftBookId && bookLoadError ? (
+          <main className="min-h-screen flex items-center justify-center p-6">
+            <div className="comic-panel p-8 max-w-md w-full text-center">
+              <h1 className="font-display text-2xl font-bold mb-2">
+                This Christmas keepsake is private
+              </h1>
+              <p className="text-sm text-[#5C5852] mb-6">{bookLoadError}</p>
               <button
                 type="button"
-                onClick={() => setEditionEditorOpen(true)}
-                className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#1A1917] hover:bg-[#FFF8DF] inline-flex items-center gap-1.5 cursor-pointer"
+                onClick={() => {
+                  window.location.hash = '';
+                }}
+                className="comic-btn-primary px-5 py-2.5 text-sm font-semibold rounded cursor-pointer"
               >
-                <FileEdit className="w-3.5 h-3.5" />
-                <span>Front Page</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setBackupOpen(true)}
-                className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#1A1917] hover:bg-[#FFF8DF] inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-[#2F6B3B]" />
-                <span>Backup</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                className="px-2.5 py-1.5 text-xs font-semibold bg-white border border-[#1A1917] hover:bg-[#FFF8DF] inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>{exportNotice ? 'Saved!' : 'Export JSON'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleToggleEditorMode}
-                className="px-3 py-1.5 text-xs font-semibold bg-[#D93829] text-white border border-[#1A1917] hover:bg-[#b92e21] inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>Done Editing</span>
+                Open Christmas Gifts
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleToggleEditorMode}
-              className="px-3.5 py-2 text-xs font-semibold bg-[#FAF7F0]/95 hover:bg-white border-2 border-[#1A1917] shadow-[3px_3px_0px_#1A1917] inline-flex items-center gap-1.5 cursor-pointer"
+          </main>
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={scene}
+              initial={{ opacity: 0, y: 16, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.985 }}
+              transition={SCENE_TRANSITION}
             >
-              <Pencil className="w-3.5 h-3.5 text-[#D93829]" />
-              <span>Edit Keepsake</span>
-            </button>
-          )}
-        </div>
-      )}
+              {scene === 'opening' ? (
+                <OpeningScene
+                  honoreeName={honoreeName}
+                  greetingText={worldData.settings.openingGreeting}
+                  onEnterNeighbourhood={() => handleSelectScene('neighbourhood')}
+                  onDiscoverSecret={handleDiscoverSecret}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'neighbourhood' ? (
+                <NeighbourhoodMap
+                  honoreeName={honoreeName}
+                  onSelectScene={handleSelectScene}
+                  onOpenOpening={() => handleSelectScene('opening')}
+                  onDiscoverSecret={handleDiscoverSecret}
+                  discoveredSecrets={discoveredSecrets}
+                  visitedScenes={visitedScenes}
+                  snowEnabled={snowEnabled}
+                  onToggleSnow={() => setSnowEnabled((s) => !s)}
+                  onOpenRiddles={() => setRiddleLedgerOpen(true)}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'doghouse' ? (
+                <DoghouseScene
+                  items={worldData.doghouseItems}
+                  onUpdateItem={noop}
+                  notes={notes}
+                  attachmentsByNote={attachmentsByNote}
+                  canWrite={false}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onOpenComposer={noop}
+                  onEditNote={noop}
+                  onDeleteNote={noop}
+                  onOpenLightbox={(att) => setLightboxAttachment(att)}
+                  onSaveNote={noopAsync}
+                  onDiscoverSecret={handleDiscoverSecret}
+                />
+              ) : scene === 'mailbox' ? (
+                <MailboxScene
+                  defaultAuthorName={defaultAuthorName}
+                  letters={worldData.mailboxLetters}
+                  onUpdateLetters={noop}
+                  notes={notes}
+                  attachmentsByNote={attachmentsByNote}
+                  canWrite={false}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onEditNote={noop}
+                  onDeleteNote={noop}
+                  onOpenLightbox={(att) => setLightboxAttachment(att)}
+                  openedMailIds={openedMailIds}
+                  onMarkMailOpened={handleMarkMailOpened}
+                  onDiscoverSecret={handleDiscoverSecret}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'story' ? (
+                <OurStoryScene
+                  events={worldData.storyEvents}
+                  onUpdateEvents={noop}
+                  canWrite={false}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                />
+              ) : scene === 'dressup' ? (
+                <SnoopyDressUpScene
+                  honoreeName={honoreeName}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'football' ? (
+                <SnoopyFootballScene
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'stairwell' ? (
+                <StairwellScene
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                  onDiscoverSecret={handleDiscoverSecret}
+                />
+              ) : scene === 'comic' ? (
+                <FriendshipComicScene
+                  defaultAuthorName={defaultAuthorName}
+                  hiddenStarterPanelIds={worldData.hiddenStarterPanelIds}
+                  onHideStarterPanel={noop}
+                  notes={notes}
+                  attachmentsByNote={attachmentsByNote}
+                  canWrite={false}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onOpenComposer={noop}
+                  onEditNote={noop}
+                  onDeleteNote={noop}
+                  onSaveNote={noopAsync}
+                  onDiscoverSecret={handleDiscoverSecret}
+                />
+              ) : scene === 'picnic' ? (
+                <PicnicScene
+                  items={worldData.picnicItems}
+                  onUpdateItem={noop}
+                  canWrite={false}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onDiscoverSecret={handleDiscoverSecret}
+                />
+              ) : scene === 'typewriter' ? (
+                <TypewriterScene
+                  typewriterNotes={worldData.typewriterNotes}
+                  onUpdateTypewriterNotes={noop}
+                  notes={notes}
+                  canWrite={false}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onEditNote={noop}
+                  onDeleteNote={noop}
+                  onDiscoverSecret={handleDiscoverSecret}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'music' ? (
+                <MusicCornerScene
+                  settings={worldData.settings}
+                  onUpdateSettings={noop}
+                  canWrite={false}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onDiscoverSecret={handleDiscoverSecret}
+                />
+              ) : scene === 'celebration' ? (
+                <CelebrationRoomScene
+                  honoreeName={honoreeName}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                  onDiscoverSecret={handleDiscoverSecret}
+                />
+              ) : scene === 'snowglobe' ? (
+                <SnowGlobeScene
+                  honoreeName={honoreeName}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'tickets' ? (
+                <ScratchTicketsScene
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'treats' ? (
+                <TreatCatchGameScene
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : scene === 'starry' ? (
+                <StarWishScene
+                  honoreeName={honoreeName}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                />
+              ) : (
+                <FinalLetterScene
+                  honoreeName={honoreeName}
+                  settings={worldData.settings}
+                  onUpdateSettings={noop}
+                  canWrite={false}
+                  onBack={() => handleSelectScene('neighbourhood')}
+                  onCelebrate={triggerCelebrate}
+                  onDiscoverSecret={handleDiscoverSecret}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        )}
+
+        <LightboxModal
+          attachment={lightboxAttachment}
+          onClose={() => setLightboxAttachment(null)}
+        />
+
+        <RiddleLedgerModal
+          open={riddleLedgerOpen}
+          discoveredIds={discoveredSecrets}
+          onClose={() => setRiddleLedgerOpen(false)}
+          onSelectFound={(tidbit) => {
+            setRiddleLedgerOpen(false);
+            setActiveTidbitIsNew(false);
+            setActiveTidbit(tidbit);
+            playSecretChime();
+          }}
+        />
+
+        <SecretTidbitModal
+          tidbit={activeTidbit}
+          isNew={activeTidbitIsNew}
+          onClose={handleCloseTidbit}
+        />
       </div>
     </MotionConfig>
   );

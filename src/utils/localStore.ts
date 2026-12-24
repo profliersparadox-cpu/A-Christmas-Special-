@@ -13,10 +13,10 @@ export interface LocalKeepsakeState {
 export const DEFAULT_BOOK: BirthdayBook = {
   id: 'local_christmas_gift',
   ownerId: 'local',
-  honoreeName: 'You',
+  honoreeName: 'Riyan',
   headline: 'Merry Christmas!',
   subheadline:
-    'A personal Christmas keepsake starring Figo the brown cocker spaniel, filled with notes, drawings, photos, and snowy memories.',
+    'A personal Christmas keepsake starring Figo the brown cocker spaniel, filled with notes, games and snowy memories.',
   birthdayDate: 'December 25, 2026',
   editionTheme: 'doghouse-red',
   isPublicGift: false,

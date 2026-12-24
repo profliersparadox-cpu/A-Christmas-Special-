@@ -26,7 +26,7 @@ export const DEFAULT_WORLD_SETTINGS: WorldSettings = {
   musicUrl: '',
   finalLetterGreeting: 'Merry Christmas,',
   finalLetterBody:
-    'I wanted to make something quiet and thoughtful for you this Christmas—a snowy little corner of the world where all the small things we laugh about, the memories we share, and the things I appreciate most about you can live together under the twinkling lights.\n\nThank you for making ordinary days feel warmer just by being in them. I hope this season brings you hot cocoa, cozy evenings, and plenty of reasons to smile like Figo on Christmas morning.',
+    "Christmas and your birthday fall on the same day but they both deserve their own little celebration. To me Christmas has always been a bit irrelevant, as a kid everyone I knew would celebrate, every house would have a tree, milk and cookies for Santa and most of all kids stupidly excited for a fat man in ridiculous clothes to break into their house. But I also remember wanting to wake up to excited parents and feeling the joy of opening a present under the tree, so much so that I'd have my own fake little Christmas. Homemade tree, random presents that weren't really a surprise and the best part cookies I made with my dad. \n\nNow I know that was a bunch of random yap but I think all I really want to say is, I hope one day we celebrate Christmas together, pick out the perfect tree, get each other gifts and wake up knowing it'll be next to each other. \n\n(Also ofc we'll also celebrate your birthday but that should receive its own traditions, traditions I hope we make, together.)",
   finalLetterClosing: "And that's another snowy little chapter in our story.",
   finalLetterSignature: 'With all my love',
 };
